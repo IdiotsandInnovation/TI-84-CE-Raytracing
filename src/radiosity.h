@@ -12,35 +12,22 @@
 #include <math.h>
 #include "scene.h"
 
-/* Initializes the lightmap of a scene plane based on direct illumination
- * from the light source, occluded by scene objects light spheres
+/* Initializes the lightmap of a scene plane based on direct illumination:
+ * sunlight through the window (occluded by the spheres and capsule), plus
+ * skylight emitted by the window glass itself
  */
 void compute_shadows(Plane& plane) {
-  Spectrum spectrum = plane.albedo;
+  Spectrum sunlit = mul(plane.albedo, SUN_COLOR);
 
-  // Compute shadows on the floor plane
   for (uint8_t y = 0; y < MAP_SIZE; y++) {
     for (uint8_t x = 0; x < MAP_SIZE; x++) {
-      Vec3 shadowOrigin = get_sample_pos(plane.point, plane.normal, x, y);
+      Vec3 pos = get_sample_pos(plane.point, plane.normal, plane.size, x, y);
 
-      Ray shadow_ray(shadowOrigin, light - shadowOrigin);
-
-      // Compute the lambertian attenuation of the lighting at this sample point
-      Fixed24 attenuation = div(dot(plane.normal, shadow_ray.dir),
-        shadow_ray.dir.norm() * shadow_ray.dir.norm_squared());
-
-      attenuation = clamp0(attenuation);
-
-      // Set the texture color to the albedo color
-      plane.light_map.emissive[x][y] = spectrum * attenuation;
-
-      // Shade this location if a sphere obstructs it
-      for (Sphere& obj : spheres) {
-        obj.register_camera(shadow_ray.origin);
-        if (obj.ray_intersect(shadow_ray).n > 0) {
-          plane.light_map.emissive[x][y] = Spectrum(BLACK);
-          break;
-        }
+      if (plane.has_window && in_window_frame(pos.y, pos.z)) {
+        // The window glows with light from the sky outside
+        plane.light_map.emissive[x][y] = SKY_EMISSION;
+      } else {
+        plane.light_map.emissive[x][y] = sunlit * sun_light(pos, plane.normal);
       }
     }
   }
@@ -58,7 +45,7 @@ Spectrum compute_incident_radiosity(Plane& plane, Vec3& in_pos, Vec3& normal) {
 
   for (uint8_t y = 0; y < MAP_SIZE; y++) {
     for (uint8_t x = 0; x < MAP_SIZE; x++) {
-      Vec3 out_pos = get_sample_pos(plane.point, plane.normal, x, y);
+      Vec3 out_pos = get_sample_pos(plane.point, plane.normal, plane.size, x, y);
       Vec3 dir = out_pos - in_pos;
       
       // Compute the lambertian attenuation of the lighting at this sample point
@@ -79,10 +66,12 @@ Spectrum compute_incident_radiosity(Plane& plane, Vec3& in_pos, Vec3& normal) {
   }
 
   // After adding up all contributions from the other plane, we scale
-  // with respect to the surface area of each emitting patch
-  incident.r = incident.r * Fixed24(1.0f / (MAP_SIZE * MAP_SIZE));
-  incident.g = incident.g * Fixed24(1.0f / (MAP_SIZE * MAP_SIZE));
-  incident.b = incident.b * Fixed24(1.0f / (MAP_SIZE * MAP_SIZE));
+  // with respect to the surface area of each emitting patch (planes larger
+  // than 2x2 have proportionally larger patches)
+  Fixed24 patch_area = Fixed24(1.0f / (MAP_SIZE * MAP_SIZE)) * plane.area_scale;
+  incident.r = incident.r * patch_area;
+  incident.g = incident.g * patch_area;
+  incident.b = incident.b * patch_area;
 
   return incident;
 }
@@ -96,7 +85,7 @@ void compute_plane_radiosity(Plane& plane) {
   for (uint8_t y0 = 0; y0 < MAP_SIZE; y0++) {
     for (uint8_t x0 = 0; x0 < MAP_SIZE; x0++) {
 
-      Vec3 in_pos = get_sample_pos(plane.point, plane.normal, x0, y0);
+      Vec3 in_pos = get_sample_pos(plane.point, plane.normal, plane.size, x0, y0);
 
       Spectrum incident;
 
@@ -146,6 +135,46 @@ void compute_sphere_radiosity(Sphere& sphere) {
 
 }
 
+/* Given the cylinder, computes its indirect illumination lightmap. This uses
+ * the same normal-indexed map as spheres, with each sample direction mapped
+ * onto the cylinder's surface (steep directions on the end domes, the rest
+ * along the straight section)
+ */
+void compute_cylinder_radiosity(Cylinder& cyl) {
+  for (uint8_t y0 = 0; y0 < MAP_SIZE; y0++) {
+    for (uint8_t x0 = 0; x0 < MAP_SIZE; x0++) {
+
+      Vec3 normal = get_sample_pos(x0, y0);
+      Vec3 point;
+      if (normal.y > Fixed24(0.5f)) {
+        // Steeply upward-facing samples lie on the top dome
+        point = cyl.top_center() + (normal * cyl.radius);
+      } else if (normal.y < Fixed24(-0.5f)) {
+        // Steeply downward-facing samples lie on the bottom dome
+        point = cyl.bottom_center() + (normal * cyl.radius);
+      } else {
+        // The rest span the straight section, bottom to top
+        point = Vec3(cyl.base.x + normal.x * cyl.radius,
+                     cyl.base.y + (normal.y + Fixed24(0.5f)) * cyl.height,
+                     cyl.base.z + normal.z * cyl.radius);
+      }
+
+      Spectrum incident;
+
+      for (Plane& out_plane : sceneObjs) {
+        incident += compute_incident_radiosity(out_plane, point, normal);
+      }
+
+      // Same color bleeding emphasis as spheres
+      incident.r = incident.r * Fixed24((float)M_PI);
+      incident.g = incident.g * Fixed24((float)M_PI);
+      incident.b = incident.b * Fixed24((float)M_PI);
+
+      cyl.light_map.bitmap[x0][y0] = incident;
+    }
+  }
+}
+
 /* Computes direct illumination lightmaps for all objects in the scene
  * This must be performed before computing radiosity, as this is the
  * light which will be bounced around
@@ -163,6 +192,8 @@ void compute_illumination() {
   for (Sphere& sphere : spheres) {
     sphere.light_map.clear();
   }
+
+  cylinder.light_map.clear();
 }
 
 /* Computes radiosity for all lightmaps in the scene. This involves computing
@@ -208,9 +239,10 @@ void compute_radiosity() {
 
   for (Sphere& sphere : spheres) {
     os_PutStrFull(".");
-    if (!sphere.reflective) {
-      compute_sphere_radiosity(sphere);
-    }
+    compute_sphere_radiosity(sphere);
   }
+
+  os_PutStrFull(".");
+  compute_cylinder_radiosity(cylinder);
   os_NewLine();
 }

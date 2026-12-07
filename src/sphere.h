@@ -86,8 +86,9 @@ struct Sphere {
     return div(-b2 - sqrt(d), a);
   }
 
-  /* Tests if the ray intersects the sphere at any point. This fails on cases
-   * with intersections before the ray origin, but it is a lot faster to compute
+  /* Tests if the ray hits the sphere between its origin (t = 0) and its
+   * target (t = 1). Only the near intersection is checked, so a ray starting
+   * inside the sphere is not considered blocked
    */
   bool shadow_intersect(Ray& ray) {
     Vec3 _offset = ray.origin - point;
@@ -100,8 +101,10 @@ struct Sphere {
     Fixed24 d = sqr(b2) - (a * _c);
 
     if (d < Fixed24(0)) return false;
-    
-    // Check that the intersection point has t < 1 (simplified)
-    return -b2 - sqrt(d) < a;
+
+    // Check that the intersection point has 0 < t < 1 (simplified; t is
+    // (-b2 - sqrt(d)) / a and a > 0)
+    Fixed24 near = -b2 - sqrt(d);
+    return near.n > 0 && near < a;
   }
 };

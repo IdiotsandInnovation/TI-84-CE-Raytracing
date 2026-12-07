@@ -39,7 +39,7 @@ const int24_t mid_y = LCD_HEIGHT / 2;
 Vec3 cam_origin(0, 0, 0);
 const Fixed24 cam_scl(1.0f / LCD_HEIGHT);
 
-Fixed24 exposure(2.0f);
+Fixed24 exposure(3.0f);
 
 // Position to set the view ray along each axis when starting a new row or
 // column of our raster scan
@@ -52,31 +52,21 @@ uint24_t pixelOff = 0;
 /* Initializes scene variables, and registers the camera with all scene objects
  */
 void scene_init() {
-  // A few altername scene parameters which can be substituted in for
-  // different scene configurations
-  //light.x = Fixed24( 0.5f);
-  //light.z = Fixed24( 3.5f);
-  //light.y = Fixed24(-0.9f);
-
-  light.x = Fixed24( 0.0f);
-  light.z = Fixed24( 3.0f);
-  light.y = Fixed24( 0.5f);
+  // The scene is lit by sunlight through the window on the left wall; see
+  // window.h for its position and the sun's direction
 
   //cam_origin.x = Fixed24(-0.5f);
   //cam_origin.y = Fixed24(-0.5f);
   //cam_origin.z = Fixed24( 1.5f);
 
 
-  spheres[0].point.x = Fixed24(-.33f);
-  spheres[0].point.y = Fixed24(-.8f);
-  spheres[0].point.z = Fixed24(3.052f);
-  
-  spheres[1].point.x = Fixed24(.43f);
-  spheres[1].point.y = Fixed24(-.8f);
-  spheres[1].point.z = Fixed24(2.43f);
-
+  spheres[0].point.x = Fixed24(-.4f);
   spheres[0].point.y = Fixed24(-.6f);
+  spheres[0].point.z = Fixed24(3.0f);
+
+  spheres[1].point.x = Fixed24(.4f);
   spheres[1].point.y = Fixed24(-.6f);
+  spheres[1].point.z = Fixed24(3.0f);
 
   // Lighting initialization
   compute_illumination();
@@ -95,51 +85,90 @@ void scene_init() {
   }
 }
 
-Spectrum compute_ray(Ray& ray, bool from_cam);
+// Maximum number of mirror bounces before falling back to diffuse shading.
+// Prevents infinite recursion between mirrors facing each other.
+const uint8_t max_reflect_depth = 3;
+
+// How mirror-like reflective shapes are: the shaded color is this fraction
+// reflection and the rest matte white
+const Fixed24 reflectance(0.35f);
+
+// The letters' front and back faces are slightly shinier than the shapes
+// (their side faces are perfect mirrors)
+const Fixed24 letter_reflectance(0.6f);
+
+Spectrum compute_ray(Ray& ray, bool from_cam, uint8_t depth = 0);
+
+/* Traces a mirror reflection of `ray` about `normal` at `hit`, scaled by
+ * the given reflectance
+ */
+Spectrum compute_reflection(Ray& ray, Vec3& hit, Vec3& normal, uint8_t depth,
+                            Fixed24 reflectance = ::reflectance) {
+  Vec3 reflection = ray.dir - (normal * (Fixed24(2) * dot(ray.dir, normal)));
+
+  // Start just off the surface along the normal (not along the reflection,
+  // which near a corner can push the origin through an adjacent surface)
+  Ray reflect_ray(hit + (normal * Fixed24(0.01f)), reflection);
+
+  Spectrum color = compute_ray(reflect_ray, false, depth + 1);
+
+  color.r = color.r * reflectance;
+  color.g = color.g * reflectance;
+  color.b = color.b * reflectance;
+
+  return color;
+}
 
 /* Given a ray and hit information, computes the shading of the provided
  * object at the hit point
  */
-Spectrum compute_shading(Ray& ray, Vec3 &hit_pos, SceneObj &obj) {
+Spectrum compute_shading(Ray& ray, Vec3 &hit_pos, SceneObj &obj, uint8_t depth) {
   Vec3 normal;
-  Vec3 shadowDir = light - hit_pos;
-  Vec3 offset = light - hit_pos;
-  Ray shadow_ray(hit_pos, offset);
-  Vec3 sample_pos;
   Spectrum color;
   
   switch (obj.type) {
-  case PLANE:
-    normal = obj.plane->normal;
+  case PLANE: {
+    Plane& plane = *obj.plane;
+    normal = plane.normal;
 
-    // Otherwise sample the texture with respect to the plane origin
-    sample_pos = hit_pos - obj.plane->point;
-    color = obj.plane->light_map.sample(sample_pos, obj.plane->normal);
+    if (plane.has_window && in_window_frame(hit_pos.y, hit_pos.z)) {
+      // Looking out of the window: the view only depends on ray direction
+      if (in_window_glass(hit_pos.y, hit_pos.z)) return ocean_view(ray.dir);
 
-    if (!compute_shadow(shadow_ray)) {
-      // Compute the lambertian attenuation of the lighting at this sample point
-      Fixed24 attenuation = dot(normal, offset);
+      return FRAME_COLOR;
+    }
 
-      attenuation = clamp01(div(attenuation, offset.norm() * offset.norm_squared()));
+    // Sample the lightmap with respect to the plane origin, scaled so the
+    // whole plane maps onto the lightmap's 2x2 range
+    Vec3 sample_pos = (hit_pos - plane.point) * plane.lightmap_scale;
+    color = plane.light_map.sample(sample_pos, plane.normal);
 
-      Spectrum albedo = obj.plane->albedo;
+    // Fill light for bounces beyond what radiosity computes
+    color += plane.albedo * AMBIENT;
 
-      albedo.r = albedo.r * attenuation;
-      albedo.g = albedo.g * attenuation;
-      albedo.b = albedo.b * attenuation;
-
-      color += albedo;
+    // Direct sunlight through the window
+    Fixed24 sun = sun_light(hit_pos, normal);
+    if (sun.n > 0) {
+      color += mul(plane.albedo, SUN_COLOR) * sun;
     }
 
     // If this object has a texture
-    if (obj.plane->texture != nullptr) {
+    if (plane.texture != nullptr) {
       // Remove the flat albedo
-      color.r = div(color.r, obj.plane->albedo.r);
-      color.g = div(color.g, obj.plane->albedo.g);
-      color.b = div(color.b, obj.plane->albedo.b);
+      color.r = div(color.r, plane.albedo.r);
+      color.g = div(color.g, plane.albedo.g);
+      color.b = div(color.b, plane.albedo.b);
 
-      // Sample the precise albedo from the texture, and apply that one
-      Spectrum tex_color(obj.plane->texture->sample(sample_pos, obj.plane->normal));
+      // Sample the precise albedo from the texture, and apply that one.
+      // Textures cover a 2x2 area and repeat; the origin is chosen so the
+      // texture lands where it did when the room was a 2x2x2 box (z = 2..4)
+      Vec3 tex_pos = hit_pos - Vec3(-1, -1, 2);
+      const int24_t wrap_mask = (2 << POINT) - 1;
+      tex_pos.x.n &= wrap_mask;
+      tex_pos.y.n &= wrap_mask;
+      tex_pos.z.n &= wrap_mask;
+
+      Spectrum tex_color(plane.texture->sample(tex_pos, plane.normal));
 
       color.r = color.r * tex_color.r;
       color.g = color.g * tex_color.g;
@@ -147,39 +176,81 @@ Spectrum compute_shading(Ray& ray, Vec3 &hit_pos, SceneObj &obj) {
     }
 
     return color;
+  }
 
-  case SPHERE:
+  case SPHERE: {
     normal = hit_pos - obj.sphere->point;
     normal.x = div(normal.x, obj.sphere->radius);
     normal.y = div(normal.y, obj.sphere->radius);
     normal.z = div(normal.z, obj.sphere->radius);
 
-    if (obj.sphere->reflective) {
-      Vec3 reflection = ray.dir - (normal * (Fixed24(2) * dot(ray.dir, normal)));
-
-
-      Ray reflect_ray(hit_pos + (reflection * Fixed24(0.01f)), reflection);
-
-      return compute_ray(reflect_ray, false);
-    }
-
     color = obj.sphere->light_map.sample(normal);
 
-    // Compute the lambertian attenuation of the lighting at this sample point
-    Fixed24 attenuation = dot(normal, shadowDir);
+    // Direct sunlight, tested from just off the surface to avoid
+    // self-shadowing
+    color += SUN_COLOR * sun_light(hit_pos + (normal * Fixed24(0.01f)), normal);
 
-    attenuation = clamp01(div(attenuation, shadowDir.norm() * shadowDir.norm_squared()));
-
-    color += Spectrum(attenuation);
+    // Blend in a reflection. This must come last: tracing the reflection
+    // overwrites the global hit_pos
+    if (obj.sphere->reflective && depth < max_reflect_depth) {
+      color = color * (Fixed24(1) - reflectance);
+      color += compute_reflection(ray, hit_pos, normal, depth);
+    }
 
     return color;
   }
+
+  case CYLINDER: {
+    // Shaded like a sphere: indirect light from the lightmap plus direct
+    // sunlight, with a partial reflection blended in if reflective
+    normal = obj.cylinder->normal_at(hit_pos);
+
+    color = obj.cylinder->light_map.sample(normal);
+
+    color += SUN_COLOR * sun_light(hit_pos + (normal * Fixed24(0.01f)), normal);
+
+    if (obj.cylinder->reflective && depth < max_reflect_depth) {
+      color = color * (Fixed24(1) - reflectance);
+      color += compute_reflection(ray, hit_pos, normal, depth);
+    }
+
+    return color;
+  }
+
+  case LETTERS: {
+    normal = obj.letters->normal_at(hit_pos);
+
+    // The side faces (everything except the front and back, i.e. normals
+    // with no z component) are perfect mirrors
+    if (obj.letters->reflective && normal.z.n == 0 && depth < max_reflect_depth) {
+      return compute_reflection(ray, hit_pos, normal, depth, Fixed24(1));
+    }
+
+    // White base. The letters have no lightmap of their own, so borrow the
+    // bounce light of the sphere right behind them, plus a white fill so they
+    // stand out against the floor
+    color = spheres[0].light_map.sample(normal);
+    color += Spectrum(Fixed24(0.2f));
+
+    color += SUN_COLOR * sun_light(hit_pos + (normal * Fixed24(0.01f)), normal);
+
+    // Blend in a reflection (last, since it overwrites the global hit_pos)
+    if (obj.letters->reflective && depth < max_reflect_depth) {
+      color = color * (Fixed24(1) - letter_reflectance);
+      color += compute_reflection(ray, hit_pos, normal, depth, letter_reflectance);
+    }
+
+    return color;
+  }
+  }
+
+  return color;
   
 }
 
 /* Computes the scene color for a given ray
  */
-Spectrum compute_ray(Ray &ray, bool from_cam) {
+Spectrum compute_ray(Ray &ray, bool from_cam, uint8_t depth) {
   Spectrum color(Fixed24(0));
 
   
@@ -209,11 +280,35 @@ Spectrum compute_ray(Ray &ray, bool from_cam) {
     }
   }
 
+  // Check if we hit the cylinder
+  {
+    Fixed24 t = from_cam ? cylinder.ray_intersect_fast(ray) : cylinder.ray_intersect(ray);
+
+    if (t.n > 1 && t < min_t) {
+      closestObj = SceneObj(&cylinder);
+      min_t = t;
+    }
+  }
+
+  // Check if we hit the letters
+  {
+    Fixed24 t = from_cam ? letters.ray_intersect_fast(ray) : letters.ray_intersect(ray);
+
+    if (t.n > 1 && t < min_t) {
+      closestObj = SceneObj(&letters);
+      min_t = t;
+    }
+  }
+
   // If we hit an object, compute the color of that object
   if (min_t < Fixed24(2000)) {
     hit_pos = ray.at(min_t);
-    color = compute_shading(ray, hit_pos, closestObj);
+    color = compute_shading(ray, hit_pos, closestObj, depth);
   }
+
+  // Reflected rays are scaled by exposure once, when they return to the
+  // camera ray
+  if (depth > 0) return color;
 
   color.r = color.r * exposure;
   color.g = color.g * exposure;

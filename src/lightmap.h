@@ -173,30 +173,33 @@ struct LightMap {
   }
 };
 
-/* Given a plane origin and normal, computes the world space coordinates
- * for the given texture pixel coordinates.
+/* Given a plane origin, normal, and size, computes the world space
+ * coordinates for the given texture pixel coordinates.
  *
  * This implementation only works for axis-aligned planes
  */
-Vec3 get_sample_pos(Vec3 &point, Vec3 &normal, uint8_t x, uint8_t y) {
+Vec3 get_sample_pos(Vec3 &point, Vec3 &normal, Vec3 &size, uint8_t x, uint8_t y) {
   Vec3 step_x;
   Vec3 step_y;
   
   // Determine which direction each sample point moves as we increment the x 
-  // and y coordinates in the texture
+  // and y coordinates in the texture. Each step covers 1/MAP_SIZE of the
+  // plane's extent along that axis
+  Fixed24 inv_map(1.0f / MAP_SIZE);
+
   if (normal.x.n != 0) {
-    step_x = Vec3(Fixed24(0), Fixed24(0), step_size);
-    step_y = Vec3(Fixed24(0), step_size, Fixed24(0));
+    step_x = Vec3(Fixed24(0), Fixed24(0), size.z * inv_map);
+    step_y = Vec3(Fixed24(0), size.y * inv_map, Fixed24(0));
   }
 
   if (normal.y.n != 0) {
-    step_x = Vec3(step_size, Fixed24(0), Fixed24(0));
-    step_y = Vec3(Fixed24(0), Fixed24(0), step_size);
+    step_x = Vec3(size.x * inv_map, Fixed24(0), Fixed24(0));
+    step_y = Vec3(Fixed24(0), Fixed24(0), size.z * inv_map);
   }
 
   if (normal.z.n != 0) {
-    step_x = Vec3(step_size, Fixed24(0), Fixed24(0));
-    step_y = Vec3(Fixed24(0), step_size, Fixed24(0));
+    step_x = Vec3(size.x * inv_map, Fixed24(0), Fixed24(0));
+    step_y = Vec3(Fixed24(0), size.y * inv_map, Fixed24(0));
   }
 
 

@@ -1,0 +1,210 @@
+Section          Base   Top    High   Length
+---------------- ------ ------ ------ -------
+.icon            D1A882 D1A89D            1Bh
+.init.libs       D1A89D D1A89D             0h
+.libs            D1A89D D1A89D             0h
+.init.clock      D1A89D D1A89D             0h
+.init.reruncheck D1A89D D1A89D             0h
+.init            D1A89D D1A8CD            30h
+.fini            D1A8CD D1A901            34h
+.text            D1A901 D21647          6D46h
+.data            D21647 D299D0          8389h
+.rodata          D299D0 D29A36            66h
+.init_array      000000 000003             3h
+.ctors           000000 000000             0h
+.dtors           000000 000000             0h
+.fini_array      000000 000000             0h
+.bss             D052C6 D09324 D13FD8   405Eh
+.header          D1A87F D1A882             3h
+
+Label                                                 Value
+---------------------------------------------------   ------
+___low_bss                                          = D052C6
+___len_bss                                          = 00405E
+___heaptop                                          = D13FD8
+___heapbot                                          = D09324
+___libs                                             = D1A89D
+___init_array_count                                 = 000001
+___ctors_count                                      = 000000
+___dtors_count                                      = 000000
+___fini_array_count                                 = 000000
+__stack                                             = D1A87E
+__bshru                                             = D1A901
+__frameset                                          = D1A90B
+__frameset0                                         = D1A919
+__iand                                              = D1A924
+__idivs                                             = D1A93D
+__idvrms                                            = D1A944
+__idvrmu                                            = D1A972
+__idvrmu.hijack_a_iters_ude_dividend                = D1A976
+__imulu                                             = D1A98A
+__ineg                                              = D1A9BA
+__ishl                                              = D1A9C3
+__ishrs                                             = D1A9EE
+__ishru                                             = D1A9E9
+__ixor                                              = D1AA2A
+__ldivs                                             = D1AA43
+__ldivs_lrems_common                                = D1AA5B
+__ldivu                                             = D1AA6C
+__ldvrmu                                            = D1AA76
+__lneg                                              = D1AA9E
+__fadd                                              = 000270
+__fmul                                              = 000288
+__ftol                                              = 00027C
+__ftoul                                             = 00027C
+__ltof                                              = 000284
+__setflag                                           = 000218
+__ultof                                             = 000280
+__sand                                              = D1AAAB
+__sdivs                                             = D1AAB4
+__sdvrms_abs                                        = D1AAC0
+__sdvrmu                                            = D1AAE0
+__smulu                                             = D1AAF0
+__sor                                               = D1AB03
+__sshl                                              = D1A9C3
+__sshru                                             = D1AB0C
+_os_DisableHomeTextBuffer                           = D1AB19
+_os_EnableHomeTextBuffer                            = D1AB2B
+_os_NewLine                                         = 0207F0
+_os_ClrLCD                                          = 02080C
+_os_HomeUp                                          = 020828
+_os_DrawStatusBar                                   = 021A3C
+_os_PutStrFull                                      = 021D2C
+_os_GetCSC                                          = 021D3C
+_sqrtf                                              = 000298
+__start                                             = D1A89D
+___exithl                                           = D1A8CD
+skip._exit                                          = D1A8CD
+skip.__Exit                                         = D1A8CD
+skip._abort                                         = D1A8CD
+_exit.sp                                            = D1A8CE
+_exit.flash_wait_states                             = D1A8D8
+__GLOBAL__sub_I_main.cpp                            = D1AB3D
+__Z6strokefffff                                     = D1B81D
+__ZN4Vec3C2Efff                                     = D1B8F8
+__Z3rgbfff                                          = D1B9AE
+__ZN5PlaneC2E4Vec3S0_S0_tP7Textureb                 = D1BA48
+__ZN8CylinderC2E4Vec3ffb                            = D1BC31
+__ZN7LettersC2EP3Boxhb                              = D1BCED
+__ZN7Fixed24C2Ef                                    = D1BEF5
+__ZN8SpectrumC2Et                                   = D1BF16
+__Z4sqrtR7Fixed24                                   = D1BFBA
+__Z5atan2R7Fixed24S0_                               = D1BFF7
+__Z3dotR4Vec3S0_                                    = D1C0DF
+__Z4lerptth                                         = D1C13D
+__Z8bilineartttthh                                  = D1C27F
+__Z5gamma7Fixed24                                   = D1C2E4
+__Z4lerpR8SpectrumS0_h                              = D1C365
+__Z8bilinearR8SpectrumS0_S0_S0_hh                   = D1C3FD
+__Z14get_sample_posR4Vec3S0_S0_hh                   = D1C45F
+__ZNK4Vec3mlE7Fixed24                               = D1C698
+__ZN4Vec3pLERS_                                     = D1C6F2
+__Z14get_sample_poshh                               = D1C730
+__Z3mul8SpectrumS_                                  = D1C7B2
+__Z3mix8SpectrumS_7Fixed24                          = D1C7F8
+__Z15in_window_frame7Fixed24S_                      = D1C868
+__Z15in_window_glass7Fixed24S_                      = D1C8BB
+__Z10ocean_viewR4Vec3                               = D1C983
+__ZNK8SpectrummlE7Fixed24                           = D1CCCB
+__Z14compute_shadowR3Ray                            = D1CD19
+__ZN6Sphere16shadow_intersectER3Ray                 = D1CD82
+__ZN8Cylinder16shadow_intersectER3Ray               = D1CE8D
+__ZN7Letters16shadow_intersectER3Ray                = D1CEBB
+__ZN7Letters13ray_intersectER3Ray                   = D1CEE9
+__ZN7Letters12safe_inverseE7Fixed24                 = D1D0FE
+__ZN7Letters13box_intersectER3RayR4Vec3R3Box        = D1D14E
+__ZN7Letters9clip_slabE7Fixed24S0_S0_S0_RS0_S1_     = D1D419
+__ZN8Cylinder13ray_intersectER3Ray                  = D1D4E8
+__ZN8Cylinder17consider_side_hitER3Ray7Fixed24RS2_  = D1D756
+__ZN8Cylinder14intersect_domeER3Ray4Vec3bR7Fixed24  = D1D80C
+__ZN4Vec312norm_squaredEv                           = D1D9C7
+__ZN8Cylinder17consider_dome_hitER3Ray7Fixed24bRS2_ = D1DA0D
+__ZN3Ray2atER7Fixed24                               = D1DABF
+__Z9sun_light4Vec3S_                                = D1DB2E
+__Z15compute_shadowsR5Plane                         = D1DC8A
+__Z26compute_incident_radiosityR5PlaneR4Vec3S2_     = D1DE5F
+__Z23compute_plane_radiosityR5Plane                 = D1E0B9
+__Z24compute_sphere_radiosityR6Sphere               = D1E264
+__Z26compute_cylinder_radiosityR8Cylinder           = D1E411
+__Z20compute_illuminationv                          = D1E6DE
+__ZN8LightMap5clearEv                               = D1E77A
+__Z17compute_radiosityv                             = D1E7E4
+__ZN8LightMap4copyEv                                = D1E938
+__ZN8LightMap11from_bitmapEv                        = D1E9F5
+__Z10scene_initv                                    = D1EA61
+__ZN5Plane15register_cameraER4Vec3                  = D1EB30
+__ZN6Sphere15register_cameraER4Vec3                 = D1EBB8
+__Z18compute_reflectionR3RayR4Vec3S2_h7Fixed24      = D1EC51
+__Z11compute_rayR3Raybh                             = D1EDBC
+__ZN5Plane18ray_intersect_fastER3Ray                = D1F0FD
+__ZN5Plane13ray_intersectER3Ray                     = D1F18F
+__ZN6Sphere18ray_intersect_fastER3Ray               = D1F264
+__ZN6Sphere13ray_intersectER3Ray                    = D1F327
+__Z15compute_shadingR3RayR4Vec3R8SceneObjh          = D1F43F
+JTI69_0                                             = D299D0
+__ZNK4Vec3mlES_                                     = D2060F
+__ZN8LightMap6sampleER4Vec3S1_                      = D20669
+__ZN7Texture6sampleER4Vec3S1_                       = D208BC
+__ZN8LightMap6sampleER4Vec3                         = D20AC1
+__ZN8Cylinder9normal_atER4Vec3                      = D20CC2
+__ZN7Letters9normal_atER4Vec3                       = D20DFE
+__ZN5Plane4clipER3Ray7Fixed24                       = D21088
+__ZN8Spectrum9toColor24Ev                           = D2118E
+__ZN7Color24pLERS_                                  = D21245
+__ZN7Color249toColor16ERS_                          = D212A6
+__Z6renderv                                         = D21316
+_main                                               = D2145B
+_.str                                               = D299DC
+_digits                                             = D21647
+_asin_table                                         = D2164A
+_wood_tex                                           = D2170D
+_gamma_LUT                                          = D2970D
+_degamma_LUT                                        = D2990D
+__ZL13halfstep_size                                 = D052C6
+__ZL9step_size                                      = D052C9
+_sphere_x                                           = D2996D
+_sphere_y                                           = D29985
+_sphere_elev                                        = D2999D
+_sphere_rad                                         = D299B5
+_letter_boxes                                       = D052CC
+__ZL8WINDOW_X                                       = D05410
+__ZL9WINDOW_Y0                                      = D05413
+__ZL9WINDOW_Y1                                      = D05416
+__ZL9WINDOW_Z0                                      = D05419
+__ZL9WINDOW_Z1                                      = D0541C
+__ZL11FRAME_WIDTH                                   = D0541F
+__ZL12MULLION_HALF                                  = D05422
+__ZL9MULLION_Y                                      = D05425
+__ZL9MULLION_Z                                      = D05428
+_sun_dir                                            = D0542B
+__ZL9sun_scale                                      = D05434
+__ZL9SUN_COLOR                                      = D05437
+__ZL11SKY_HORIZON                                   = D05440
+__ZL10SKY_ZENITH                                    = D05449
+__ZL11SEA_HORIZON                                   = D05452
+__ZL8SEA_DEEP                                       = D0545B
+__ZL8SUN_DISK                                       = D05464
+__ZL12SKY_EMISSION                                  = D0546D
+__ZL7AMBIENT                                        = D05476
+__ZL11FRAME_COLOR                                   = D05479
+_sceneObjs                                          = D05482
+_spheres                                            = D07E4C
+_cylinder                                           = D08C04
+_letters                                            = D092D4
+_.str.27                                            = D299ED
+_.str.28                                            = D299FF
+_.str.29                                            = D29A19
+_.str.30                                            = D29A1B
+_VRAM                                               = D299CD
+_ray                                                = D092EB
+_hit_pos                                            = D092FD
+_cam_origin                                         = D09306
+__ZL7cam_scl                                        = D0930F
+_exposure                                           = D09312
+_left                                               = D09315
+_top                                                = D09318
+_pixelOff                                           = D0931B
+__ZL11reflectance                                   = D0931E
+__ZL18letter_reflectance                            = D09321
+_fp_mul                                             = D2147F
+_fp_sqr                                             = D21593
